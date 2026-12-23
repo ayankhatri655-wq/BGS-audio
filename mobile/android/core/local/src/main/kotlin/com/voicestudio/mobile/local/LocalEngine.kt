@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -80,6 +81,7 @@ class PhoneLocalEngine(private val models: ModelDownloads): LocalEngine {
                 }}
             } catch(e:CancellationException) {throw e}
             catch(e:ClientFailure) {throw e}
+            catch(e:OutOfMemoryError) {System.gc();throw ClientFailure("mobile.local.inference_failed")}
             catch(e:LinkageError) {throw ClientFailure("mobile.local.runtime_failed")}
             catch(e:Exception) {throw ClientFailure("mobile.local.inference_failed")}
         }
@@ -109,7 +111,7 @@ class PhoneLocalEngine(private val models: ModelDownloads): LocalEngine {
             modelConfig=OfflineModelConfig(whisper=OfflineWhisperModelConfig(encoder=model.role(dir,"encoder"),decoder=model.role(dir,"decoder"),language=model.option("language"),task="transcribe",enableTokenTimestamps=true),
                 tokens=model.role(dir,"tokens"),numThreads=2,provider="cpu")))
         try {
-            val segments=mutableListOf<SpeechSegment>();val window=audio.sampleRate*20
+            val segments=mutableListOf<SpeechSegment>();val window=audio.sampleRate*15
             for(start in audio.samples.indices step window) {
                 job.ensureActive();models.licence.requireAccepted(model)
                 val limit=minOf(start+window,audio.samples.size)
@@ -202,13 +204,32 @@ fun markSynthetic(audio: LocalAudio, file: File) {
     val marker="VoiceStudio synthetic audio\u0000".toByteArray(Charsets.US_ASCII)
     val padded=marker.size+(marker.size%2)
     val dataBytes=audio.samples.size*2
-    val buffer=ByteBuffer.allocate(12+24+8+dataBytes+8+4+8+padded).order(ByteOrder.LITTLE_ENDIAN)
-    fun tag(value: String) {buffer.put(value.toByteArray(Charsets.US_ASCII))}
-    tag("RIFF");buffer.putInt(buffer.capacity()-8);tag("WAVE");tag("fmt ");buffer.putInt(16);buffer.putShort(1);buffer.putShort(1)
-    buffer.putInt(audio.sampleRate);buffer.putInt(audio.sampleRate*2);buffer.putShort(2);buffer.putShort(16)
-    tag("data");buffer.putInt(dataBytes);audio.samples.forEach {buffer.putShort((it.coerceIn(-1f,1f)*32767).toInt().toShort())}
-    tag("LIST");buffer.putInt(4+8+padded);tag("INFO");tag("ICMT");buffer.putInt(marker.size);buffer.put(marker);if(marker.size%2!=0) buffer.put(0)
-    file.parentFile!!.mkdirs();FileOutputStream(file).use {it.write(buffer.array());it.fd.sync()}
+    val header=ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+    fun ByteBuffer.tag(value: String) {put(value.toByteArray(Charsets.US_ASCII))}
+    header.tag("RIFF");header.putInt(44-8+dataBytes+8+4+8+padded);header.tag("WAVE");header.tag("fmt ");header.putInt(16);header.putShort(1);header.putShort(1)
+    header.putInt(audio.sampleRate);header.putInt(audio.sampleRate*2);header.putShort(2);header.putShort(16)
+    header.tag("data");header.putInt(dataBytes)
+    val footer=ByteBuffer.allocate(8+4+8+padded).order(ByteOrder.LITTLE_ENDIAN)
+    footer.tag("LIST");footer.putInt(4+8+padded);footer.tag("INFO");footer.tag("ICMT");footer.putInt(marker.size);footer.put(marker);if(marker.size%2!=0) footer.put(0)
+    val chunkSamples=4096
+    val pcmChunk=ByteBuffer.allocate(chunkSamples*2).order(ByteOrder.LITTLE_ENDIAN)
+    file.parentFile!!.mkdirs()
+    FileOutputStream(file).use { raw ->
+        BufferedOutputStream(raw, 65536).use { out ->
+            out.write(header.array())
+            var offset=0
+            while(offset<audio.samples.size) {
+                val count=minOf(chunkSamples,audio.samples.size-offset)
+                pcmChunk.clear()
+                for(i in 0 until count) pcmChunk.putShort((audio.samples[offset+i].coerceIn(-1f,1f)*32767).toInt().toShort())
+                out.write(pcmChunk.array(),0,count*2)
+                offset+=count
+            }
+            out.write(footer.array())
+            out.flush()
+        }
+        raw.fd.sync()
+    }
 }
 
 /** Model-free device test: all native dependencies must resolve on ART. */

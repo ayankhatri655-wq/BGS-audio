@@ -63,6 +63,14 @@ class VoiceStudioApplication:Application() {
         super.onCreate()
         AutomaticDiagnostics.initialize(this, BuildConfig.VERSION_NAME)
     }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if(level >= TRIM_MEMORY_RUNNING_LOW) System.gc()
+    }
+    override fun onLowMemory() {
+        super.onLowMemory()
+        System.gc()
+    }
 }
 class MainActivity:ComponentActivity() {
     private var incoming by mutableStateOf<Intent?>(null)
