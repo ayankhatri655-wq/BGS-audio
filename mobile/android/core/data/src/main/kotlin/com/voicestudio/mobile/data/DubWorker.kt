@@ -36,12 +36,14 @@ class DubWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
         val l = L10n.load(applicationContext, prefs.locale.takeUnless { it == "system" } ?: java.util.Locale.getDefault().toLanguageTag())
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("dub", l.t("mobile.tabs.dub"), NotificationManager.IMPORTANCE_LOW))
-        val text = if(finished) l.t("mobile.dub.done_notification", mapOf("title" to inputData.getString("title").orEmpty())) else l.t(stage)
-        val launch = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)
-        val intent = launch?.let { android.app.PendingIntent.getActivity(applicationContext, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT) }
-        return ForegroundInfo(id.hashCode(), NotificationCompat.Builder(applicationContext, "dub")
-            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle(l.t("mobile.tabs.dub")).setContentText(text)
-            .setContentIntent(intent).setOngoing(!finished).setAutoCancel(finished).setProgress(if(finished) 0 else 100, percent, !finished && percent == 0).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        val text = if(finished) l.t("mobile.dub.done_notification", mapOf("title" to inputData.getString("title").orEmpty())) else if(percent > 0) "${l.t(stage)} • $percent%" else l.t(stage)
+        val intent = if(finished) openRoutePendingIntent(applicationContext, "host-dubs", id.hashCode() + 1) else openRoutePendingIntent(applicationContext, null)
+        val builder = NotificationCompat.Builder(applicationContext, "dub")
+            .setSmallIcon(if(finished) android.R.drawable.stat_sys_upload_done else android.R.drawable.stat_sys_upload).setContentTitle(l.t("mobile.tabs.dub")).setContentText(text)
+            .setContentIntent(intent).setOngoing(!finished).setAutoCancel(finished).setOnlyAlertOnce(!finished).setProgress(if(finished) 0 else 100, percent, !finished && percent == 0)
+        if(!finished) builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, l.t("common.cancel"), WorkManager.getInstance(applicationContext).createCancelPendingIntent(id))
+        else if(intent != null) builder.addAction(android.R.drawable.ic_menu_view, l.t("common.open"), intent)
+        return ForegroundInfo(id.hashCode(), builder.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
     private suspend fun promoteIfAllowed() {
         val info = notification(false)

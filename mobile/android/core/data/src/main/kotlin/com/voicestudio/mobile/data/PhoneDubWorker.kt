@@ -29,13 +29,14 @@ class PhoneDubWorker(context: Context,params: WorkerParameters): CoroutineWorker
         val prefs=SessionStore(applicationContext).preferences.first()
         val l=L10n.load(applicationContext,prefs.locale.takeUnless {it=="system"} ?: java.util.Locale.getDefault().toLanguageTag())
         applicationContext.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL,l.t("mobile.tabs.dub"),NotificationManager.IMPORTANCE_LOW))
-        val launch=applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)
-        val intent=launch?.let {PendingIntent.getActivity(applicationContext,0,it,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)}
-        val notification=NotificationCompat.Builder(applicationContext,CHANNEL).setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(l.t("mobile.tabs.dub")).setContentText(l.t(if(finished) "mobile.android.stage_done" else progress.stage))
-            .setContentIntent(intent).setOngoing(!finished).setAutoCancel(finished)
+        val intent=if(finished) openRoutePendingIntent(applicationContext,"projects",id.hashCode()+1) else openRoutePendingIntent(applicationContext,null)
+        val stageText=if(finished) l.t("mobile.android.stage_done") else if(progress.percent>0) "${l.t(progress.stage)} • ${progress.percent}%" else l.t(progress.stage)
+        val notification=NotificationCompat.Builder(applicationContext,CHANNEL).setSmallIcon(if(finished) android.R.drawable.stat_sys_upload_done else android.R.drawable.stat_sys_upload)
+            .setContentTitle(l.t("mobile.tabs.dub")).setContentText(stageText)
+            .setContentIntent(intent).setOngoing(!finished).setAutoCancel(finished).setOnlyAlertOnce(!finished)
             .setProgress(if(finished) 0 else 100,progress.percent,false)
         if(!finished) notification.addAction(android.R.drawable.ic_menu_close_clear_cancel,l.t("common.cancel"),WorkManager.getInstance(applicationContext).createCancelPendingIntent(id))
+        else if(intent!=null) notification.addAction(android.R.drawable.ic_menu_view,l.t("common.open"),intent)
         val type=if(Build.VERSION.SDK_INT>=35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         return ForegroundInfo(id.hashCode(),notification.build(),type)
     }

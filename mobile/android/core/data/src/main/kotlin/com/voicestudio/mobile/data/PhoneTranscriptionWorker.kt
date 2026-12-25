@@ -27,6 +27,7 @@ class PhoneTranscriptionWorker(context: Context,params: WorkerParameters): Corou
                 val reporter=launch {for(value in updates) {requirePhonePower(applicationContext);setProgress(workDataOf("percent" to (value*100).toInt()));setForeground(phoneJobForeground(applicationContext,id,"transcriptions.title",(value*100).toInt()))}}
                 try {store.run(recordID,model,progress={updates.trySend(it)}) {audio ->requirePhonePower(applicationContext);runtime.engine.transcribeSegments(model,audio)}} finally {updates.close();reporter.join()}
             }
+            phoneJobCompletedNotification(applicationContext,id,"transcriptions.title","transcriptions")
             return Result.success(workDataOf("percent" to 100))
         } catch(e:CancellationException) {throw e} catch(e:Exception) {
             AutomaticDiagnostics.captureObservedFailure(e,diagnosticConsent,stage="transcription")

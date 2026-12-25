@@ -1,14 +1,18 @@
 package com.voicestudio.mobile.data
 
+import android.Manifest
 import android.app.*
 import android.app.job.*
 import android.content.*
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.*
 import com.voicestudio.mobile.l10n.L10n
 import com.voicestudio.mobile.local.*
@@ -201,6 +205,20 @@ object ModelDownloadJobs {
             .setProgress(100,if(progress!=null&&progress.total>0) (progress.received*100/progress.total).toInt() else 0,progress==null||progress.total==0L)
             .addAction(android.R.drawable.ic_media_pause,l.t("mobile.downloads.pause"),stop).build()
     }
+    internal suspend fun notifyCompleted(context: Context,id: String) {
+        val prefs=SessionStore(context).preferences.first()
+        if(!prefs.notifications) return
+        if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return
+        val l=L10n.load(context,prefs.locale.takeUnless {it=="system"} ?: Locale.getDefault().toLanguageTag())
+        val channel="model-downloads"
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel,l.t("mobile.local.models"),NotificationManager.IMPORTANCE_LOW))
+        val openIntent=openRoutePendingIntent(context,"models",id.hashCode()+1)
+        val builder=NotificationCompat.Builder(context,channel).setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(l.t("mobile.local.models")).setContentText(l.t("mobile.android.stage_done"))
+            .setContentIntent(openIntent).setAutoCancel(true).setProgress(0,0,false)
+        if(openIntent!=null) builder.addAction(android.R.drawable.ic_menu_view,l.t("common.open"),openIntent)
+        NotificationManagerCompat.from(context).notify(id.hashCode()+1,builder.build())
+    }
 }
 
 class ModelDownloadPauseReceiver: BroadcastReceiver() {
@@ -220,7 +238,7 @@ class ModelDownloadService: JobService() {
                     delay(1000)
                 }
             }
-            try {ModelDownloadJobs.run(this@ModelDownloadService,id);jobFinished(params,false)}
+            try {ModelDownloadJobs.run(this@ModelDownloadService,id);ModelDownloadJobs.notifyCompleted(this@ModelDownloadService,id);jobFinished(params,false)}
             catch(e:CancellationException) {ModelDownloadJobs.waiting(this@ModelDownloadService,id);throw e}
             catch(e:Exception) {
                 if(e is ClientFailure&&e.key=="mobile.local.wifi_required") {
@@ -251,7 +269,7 @@ class ModelDownloadWorker(context: Context,params: WorkerParameters): CoroutineW
             catch(e:IllegalStateException) {ModelDownloadJobs.waiting(applicationContext,model);return Result.retry()}
             coroutineScope {
                 val reporter=launch {while(isActive) {setForeground(getForegroundInfo());delay(1000)}}
-                try {ModelDownloadJobs.run(applicationContext,model)} finally {reporter.cancel()}
+                try {ModelDownloadJobs.run(applicationContext,model);ModelDownloadJobs.notifyCompleted(applicationContext,model)} finally {reporter.cancel()}
             }
             Result.success()
         } catch(e:CancellationException) {ModelDownloadJobs.waiting(applicationContext,model);throw e} catch(e:ClientFailure) {

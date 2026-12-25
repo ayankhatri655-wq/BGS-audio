@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.viewmodel)
     implementation(libs.media)
     implementation(libs.media.okhttp)
+    implementation(libs.media.session)
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)

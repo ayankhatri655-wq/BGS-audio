@@ -1,10 +1,16 @@
 package com.voicestudio.mobile.features
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.MediaRecorder
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -177,9 +183,8 @@ private class PlaybackListenerOwner(private val player:Player) {
     }
 }
 
-val LocalAudioPlayerFactory=staticCompositionLocalOf<(Context)->Player> {
-    { context -> ExoPlayer.Builder(context).build() }
-}
+private val DefaultLocalAudioPlayerFactory: (Context)->Player = { context -> ExoPlayer.Builder(context).build() }
+val LocalAudioPlayerFactory=staticCompositionLocalOf<(Context)->Player> { DefaultLocalAudioPlayerFactory }
 @Composable fun LocalAudioPlayer(file: File, failure: ()->(Throwable)->Unit) { LocalAudioPlayer(file,false,failure=failure) }
 
 @Composable fun LocalAudioPlayer(file: File, autoPlay:Boolean, playRequest:Long=0, failure: ()->(Throwable)->Unit) {
@@ -190,17 +195,53 @@ val LocalAudioPlayerFactory=staticCompositionLocalOf<(Context)->Player> {
 @Composable fun LocalAudioPlayer(file: File, autoPlay:Boolean, playRequest:Long=0, initialFailure:((Throwable)->Unit)?, failure: ()->(Throwable)->Unit) {
     val context=LocalContext.current
     val factory=LocalAudioPlayerFactory.current
-    val player=remember(file) {factory(context)}
+    val useBackgroundService = factory === DefaultLocalAudioPlayerFactory && file.extension != "mp4"
+    var controllerFuture by remember(file, useBackgroundService) { mutableStateOf<ListenableFuture<MediaController>?>(null) }
+    var player by remember(file, useBackgroundService) {
+        mutableStateOf(if (useBackgroundService) null else factory(context))
+    }
     val observeFailure by rememberUpdatedState(failure)
-    val listeners=remember(player) {PlaybackListenerOwner(player)}
     var playing by remember(file) {mutableStateOf(false)}
     var position by remember(file) {mutableLongStateOf(0)}
     var duration by remember(file) {mutableLongStateOf(0)}
     var videoRatio by remember(file) {mutableFloatStateOf(16f/9)}
     var failedPreparation by remember(file) {mutableStateOf(false)}
+    DisposableEffect(context, file, useBackgroundService) {
+        if (!useBackgroundService) {
+            onDispose {}
+        } else {
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            val future = MediaController.Builder(context, token).buildAsync()
+            controllerFuture = future
+            var disposed = false
+            future.addListener({
+                if (disposed) {
+                    MediaController.releaseFuture(future)
+                    return@addListener
+                }
+                val connected = runCatching { future.get() }.getOrNull()
+                if (connected != null) {
+                    player = connected
+                } else {
+                    player = factory(context)
+                }
+            }, ContextCompat.getMainExecutor(context))
+            onDispose {
+                disposed = true
+                if (player is MediaController) {
+                    MediaController.releaseFuture(future)
+                } else {
+                    MediaController.releaseFuture(future)
+                    player?.release()
+                }
+            }
+        }
+    }
+    val activePlayer = player
+    val listeners=remember(activePlayer) {activePlayer?.let {PlaybackListenerOwner(it)}}
     fun observePlayback(preparation:Boolean=false,ownedFailure:((Throwable)->Unit)?=null): (Throwable)->Unit {
         val failed=ownedFailure ?: observeFailure()
-        listeners.bind(preparation) {current ->object: Player.Listener {
+        listeners?.bind(preparation) {current ->object: Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {if(current()) playing=isPlaying}
             override fun onPlaybackStateChanged(state:Int) {if(current()) listeners.stateChanged(state)}
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {if(current()) {listeners.failed();failedPreparation=true;failed(ClientFailure("mobile.android.playback_failed"))}}
@@ -209,31 +250,58 @@ val LocalAudioPlayerFactory=staticCompositionLocalOf<(Context)->Player> {
         return failed
     }
     fun play(restart:Boolean=false,ownedFailure:((Throwable)->Unit)?=null) {
+        val p = activePlayer ?: return
         val retry=failedPreparation
-        if(!listeners.preparing) observePlayback(preparation=retry,ownedFailure=ownedFailure)
-        if(retry) {failedPreparation=false;player.prepare()}
-        if(restart || player.playbackState==Player.STATE_ENDED) player.seekTo(0)
-        player.play()
+        if(listeners!=null && !listeners.preparing) observePlayback(preparation=retry,ownedFailure=ownedFailure)
+        if(retry) {failedPreparation=false;p.prepare()}
+        if(restart || p.playbackState==Player.STATE_ENDED) p.seekTo(0)
+        p.play()
     }
-    DisposableEffect(player) {
-        val failed=observePlayback(preparation=true,ownedFailure=initialFailure)
-        try {player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)));player.prepare()}
-        catch(e:Exception) {listeners.failed();failedPreparation=true;failed(e)}
-        onDispose {listeners.close();player.release()}
+    DisposableEffect(activePlayer, file) {
+        val p = activePlayer
+        if (p == null) {
+            onDispose {}
+        } else {
+            val failed=observePlayback(preparation=true,ownedFailure=initialFailure)
+            try {
+                val targetUri = Uri.fromFile(file)
+                val currentUri = p.currentMediaItem?.localConfiguration?.uri
+                if (currentUri != targetUri) {
+                    val item = MediaItem.Builder()
+                        .setUri(targetUri)
+                        .setMediaMetadata(MediaMetadata.Builder().setTitle(file.nameWithoutExtension).build())
+                        .build()
+                    p.setMediaItem(item)
+                    p.prepare()
+                } else {
+                    playing = p.isPlaying
+                    position = p.currentPosition.coerceAtLeast(0)
+                    duration = p.duration.coerceAtLeast(0)
+                }
+            } catch(e:Exception) {listeners?.failed();failedPreparation=true;failed(e)}
+            onDispose {
+                listeners?.close()
+                if (!useBackgroundService) p.release()
+            }
+        }
     }
-    LaunchedEffect(player,autoPlay,playRequest) {if(autoPlay) play(restart=true,ownedFailure=initialFailure)}
-    LaunchedEffect(player) {while(isActive) {position=player.currentPosition.coerceAtLeast(0);duration=player.duration.coerceAtLeast(0);delay(250)}}
+    LaunchedEffect(activePlayer,autoPlay,playRequest) {if(activePlayer!=null && autoPlay) play(restart=true,ownedFailure=initialFailure)}
+    LaunchedEffect(activePlayer) {
+        val p = activePlayer ?: return@LaunchedEffect
+        while(isActive) {position=p.currentPosition.coerceAtLeast(0);duration=p.duration.coerceAtLeast(0);delay(250)}
+    }
     Group {
         Column(Modifier.fillMaxWidth().padding(VSTheme.inset)) {
-            if(file.extension=="mp4") Box(Modifier.fillMaxWidth().heightIn(max=(com.voicestudio.mobile.designsystem.VSTokens.SPACING_GAP*25).dp),contentAlignment=Alignment.Center) {
-                androidx.compose.ui.viewinterop.AndroidView(factory={android.view.SurfaceView(it)},update={player.setVideoSurfaceView(it)},modifier=Modifier.aspectRatio(videoRatio,matchHeightConstraintsFirst=true))
+            if(file.extension=="mp4" && activePlayer!=null) Box(Modifier.fillMaxWidth().heightIn(max=(com.voicestudio.mobile.designsystem.VSTokens.SPACING_GAP*25).dp),contentAlignment=Alignment.Center) {
+                androidx.compose.ui.viewinterop.AndroidView(factory={android.view.SurfaceView(it)},update={activePlayer.setVideoSurfaceView(it)},modifier=Modifier.aspectRatio(videoRatio,matchHeightConstraintsFirst=true))
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                IconAction(if(playing) "player.pause" else "player.play",if(playing) VSIcons.Pause else Icons.Default.PlayArrow) {
-                    if(playing) player.pause() else play()
+                IconAction(if(playing) "player.pause" else "player.play",if(playing) VSIcons.Pause else Icons.Default.PlayArrow, enabled = activePlayer != null) {
+                    val p = activePlayer ?: return@IconAction
+                    if(playing) p.pause() else play()
                 }
                 // Seeking does not start a new load or replace its diagnostic owner.
-                PlaybackSeek(position,duration,Modifier.weight(1f)) {player.seekTo(it)}
+                PlaybackSeek(position,duration,Modifier.weight(1f)) {activePlayer?.seekTo(it)}
             }
             Text(tr("mobile.android.playback_time",mapOf("position" to formatDuration(position),"duration" to formatDuration(duration))),
                 style=MaterialTheme.typography.bodySmall,color=role("textMuted"))

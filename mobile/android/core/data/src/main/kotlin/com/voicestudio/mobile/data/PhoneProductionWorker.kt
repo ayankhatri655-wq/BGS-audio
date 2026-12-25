@@ -32,6 +32,7 @@ class PhoneProductionWorker(context: Context,params: WorkerParameters): Coroutin
                 val reporter=launch {for(value in updates) {requirePhonePower(applicationContext);setProgress(workDataOf("percent" to (value*100).toInt()));setForeground(phoneJobForeground(applicationContext,id,"mobile.jobs.title",(value*100).toInt()))}}
                 try {store.render(request.project,renderer.configuration,progress={updates.trySend(it)}) {segment,selection ->requirePhonePower(applicationContext);renderer.render(segment,selection)}} finally {updates.close();reporter.join()}
             }
+            phoneJobCompletedNotification(applicationContext,id,"mobile.jobs.title","stories")
             return Result.success(workDataOf("file" to file.absolutePath,"percent" to 100))
         } catch(e:CancellationException) {throw e} catch(e:Exception) {
             AutomaticDiagnostics.captureObservedFailure(e,diagnosticConsent,stage="generation")
