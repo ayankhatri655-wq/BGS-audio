@@ -1866,7 +1866,7 @@
     "toast_flushed": "刷新 — RAM {{ram}}G · VRAM {{vram}}G{{unloaded}}",
     "toast_model_unloaded": "· 模型卸载",
     "toast_flush_failed": "刷新失败：{{message}}",
-    "name": "VoiceStudio",
+    "name": "BGS Audio",
     "version": "v{{version}}",
     "version_dev": "v{{version}} · 开发版",
     "switch_to_light": "切换到浅色主题",

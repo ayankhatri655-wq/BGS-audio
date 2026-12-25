@@ -349,7 +349,7 @@
     "test_engine": "Motor: {{engine}}"
   },
   "app": {
-    "name": "VoiceStudio",
+    "name": "BGS Audio",
     "version": "v{{version}}",
     "version_dev": "v{{version}} · Dev",
     "switch_to_light": "Skift til lystema",

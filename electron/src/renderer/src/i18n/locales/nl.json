@@ -1866,7 +1866,7 @@
     "toast_flushed": "Gespoeld — RAM {{ram}}G · VRAM {{vram}}G{{unloaded}}",
     "toast_model_unloaded": "· model onbeladen",
     "toast_flush_failed": "Spoelen mislukt: {{message}}",
-    "name": "VoiceStudio",
+    "name": "BGS Audio",
     "version": "v{{version}}",
     "version_dev": "v{{version}} · Ontwikkeling",
     "switch_to_light": "Schakel over naar het lichtthema",

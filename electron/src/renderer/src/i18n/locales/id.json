@@ -1866,7 +1866,7 @@
     "toast_flushed": "Dibilas — RAM {{ram}}G · VRAM {{vram}}G{{unloaded}}",
     "toast_model_unloaded": "· model dibongkar",
     "toast_flush_failed": "Gagal menyiram: {{message}}",
-    "name": "VoiceStudio",
+    "name": "BGS Audio",
     "version": "v{{version}}",
     "version_dev": "v{{version}} · Pengembangan",
     "switch_to_light": "Beralih ke tema terang",
