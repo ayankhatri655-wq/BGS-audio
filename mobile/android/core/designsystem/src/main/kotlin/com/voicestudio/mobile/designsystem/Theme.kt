@@ -53,11 +53,12 @@ val LocalRoles = staticCompositionLocalOf { VSTheme.roles("default", true) }
     val caption = TextStyle(fontFamily = font, fontSize = VSTokens.TEXT_CAPTION_SIZE.sp, lineHeight = VSTokens.TEXT_CAPTION_LINE_HEIGHT.sp)
     val title = body.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
     val heading = title.copy(fontSize = VSTokens.IOS_HOME_WORDMARK_SIZE.sp, lineHeight = (VSTokens.IOS_HOME_WORDMARK_SIZE * 1.2f).sp)
-    // Both native apps use the generated mobile presentation radii.
-    val shape = RoundedCornerShape(VSTokens.IOS_FIELD_RADIUS.dp)
+    // BGS Audio Studio geometry: crisp 12dp controls and 16dp elevated surfaces.
+    val smallShape = RoundedCornerShape(12.dp)
+    val cardShape = RoundedCornerShape(16.dp)
     CompositionLocalProvider(LocalRoles provides roles) {
         MaterialTheme(colorScheme = VSTheme.scheme(roles, dark),
-            shapes = Shapes(shape, shape, shape, RoundedCornerShape(VSTokens.IOS_CARD_RADIUS.dp), RoundedCornerShape(VSTokens.IOS_CARD_RADIUS.dp)),
+            shapes = Shapes(smallShape, smallShape, cardShape, cardShape, RoundedCornerShape(20.dp)),
             typography = Typography(displayLarge=title, displayMedium=title, displaySmall=title, headlineLarge=heading, headlineMedium=heading, headlineSmall=heading,
                 titleLarge=title, titleMedium=body.copy(fontWeight=FontWeight.SemiBold), titleSmall=control.copy(fontWeight=FontWeight.SemiBold), bodyLarge=body, bodyMedium=control, bodySmall=caption,
                 labelLarge=control, labelMedium=control, labelSmall=caption), content=content)

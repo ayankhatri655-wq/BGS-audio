@@ -8,6 +8,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,7 +79,7 @@ val LocalScreenTitleProvided = staticCompositionLocalOf { false }
 }
 @Composable fun Heading(key: String) { Text(tr(key), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }) }
 @Composable fun Group(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth().animateContentSize(spring(stiffness=Spring.StiffnessMediumLow)), color=role("surface"), shape=MaterialTheme.shapes.large, border=BorderStroke(VSTheme.borderWidth,role("border"))) {
+    Surface(Modifier.fillMaxWidth().animateContentSize(spring(stiffness=Spring.StiffnessMediumLow)), color=role("surface"), shape=RoundedCornerShape(18.dp), border=BorderStroke(VSTheme.borderWidth,role("border"))) {
         Column(content=content)
     }
 }
@@ -87,15 +89,15 @@ val LocalScreenTitleProvided = staticCompositionLocalOf { false }
     val pressed by interaction.collectIsPressedAsState()
     val containerColor by animateColorAsState(role(if(pressed) "messageActionHover" else "messageAction"),tween(120),label="actionBg")
     val scale by animateFloatAsState(if(pressed && enabled) 0.97f else 1f,spring(stiffness=Spring.StiffnessMedium),label="actionScale")
-    Button(interactionSource=interaction, colors=ButtonDefaults.buttonColors(containerColor=containerColor,contentColor=role("messageActionForeground")), onClick = {dismiss();onClick()}, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = VSTheme.touchTarget).graphicsLayer {scaleX=scale;scaleY=scale}, shape = MaterialTheme.shapes.small) { Icon(icon,contentDescription=null); Spacer(Modifier.width(VSTheme.gap)); Text(tr(key)) }
+    Button(interactionSource=interaction, colors=ButtonDefaults.buttonColors(containerColor=containerColor,contentColor=role("messageActionForeground")), onClick = {dismiss();onClick()}, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).graphicsLayer {scaleX=scale;scaleY=scale}, shape = RoundedCornerShape(14.dp)) { Icon(icon,contentDescription=null); Spacer(Modifier.width(VSTheme.gap)); Text(tr(key),fontWeight=FontWeight.SemiBold) }
 }
 @Composable fun Secondary(key: String, enabled: Boolean = true, onClick: () -> Unit) {
     val dismiss=rememberKeyboardDismiss()
     val interaction=remember {MutableInteractionSource()}
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if(pressed && enabled) 0.97f else 1f,spring(stiffness=Spring.StiffnessMedium),label="secScale")
-    OutlinedButton(interactionSource=interaction, onClick={dismiss();onClick()}, enabled=enabled, modifier=Modifier.heightIn(min=VSTheme.touchTarget).graphicsLayer {scaleX=scale;scaleY=scale}, shape=MaterialTheme.shapes.small,
-        border=BorderStroke(VSTheme.borderWidth,role("border")), colors=ButtonDefaults.outlinedButtonColors(containerColor=role("surface"),contentColor=role("text"))) { Icon(actionIcon(key),contentDescription=null);Spacer(Modifier.width(VSTheme.gap));Text(tr(key)) }
+    OutlinedButton(interactionSource=interaction, onClick={dismiss();onClick()}, enabled=enabled, modifier=Modifier.heightIn(min=VSTheme.touchTarget).graphicsLayer {scaleX=scale;scaleY=scale}, shape=RoundedCornerShape(12.dp),
+        border=BorderStroke(VSTheme.borderWidth,role("border")), colors=ButtonDefaults.outlinedButtonColors(containerColor=role("surfaceRaised"),contentColor=role("text"))) { Icon(actionIcon(key),contentDescription=null);Spacer(Modifier.width(VSTheme.gap));Text(tr(key)) }
 }
 @Composable fun IconAction(key: String, icon: ImageVector, enabled: Boolean = true, params: Map<String,Any> = emptyMap(), onClick: () -> Unit) {
     val label=tr(key,params)
@@ -131,7 +133,7 @@ val LocalScreenTitleProvided = staticCompositionLocalOf { false }
     val description=tr("mobile.android.selection",mapOf("label" to tr(label),"value" to value))
     Surface(onClick={dismiss();onClick()},enabled=enabled,color=role("surface"),shape=if(tile) MaterialTheme.shapes.large else MaterialTheme.shapes.small,modifier=Modifier.fillMaxWidth().heightIn(min=VSTheme.touchTarget).semantics {contentDescription=description}) {
         if(tile) Row(Modifier.padding(VSTheme.inset),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(VSTheme.gap)) {
-            Surface(shape=CircleShape,color=role("messageSurface"),modifier=Modifier.size(40.dp)) {
+            Surface(shape=RoundedCornerShape(12.dp),color=role("messageSurface"),modifier=Modifier.size(42.dp)) {
                 Box(contentAlignment=Alignment.Center) {Icon(rowIcon(label),contentDescription=null,tint=role("messageAction"))}
             }
             Column(Modifier.weight(1f)) {
