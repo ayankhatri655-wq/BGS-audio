@@ -30,7 +30,7 @@ runCatching {
 val supermetryAppJson = groovy.json.JsonOutput.toJson(supermetryAppConfig)
 val supermetryAppDigest = MessageDigest.getInstance("SHA-256")
     .digest(supermetryAppJson.toByteArray()).joinToString("") { "%02x".format(it) }
-val appVersion = (JsonSlurper().parse(repository.resolve("package.json")) as Map<*, *>)["version"].toString()
+val appVersion = providers.environmentVariable("VOICESTUDIO_ANDROID_VERSION_NAME").orNull?.takeIf { it.isNotBlank() } ?: "1.0.1"
 // Play accepts any versionName, but the code must be numeric; a beta's -beta.N maps to its X.Y.Z.
 val (major, minor, patch) = Regex("""(\d+)\.(\d+)\.(\d+)(?:-beta\.\d+)?""").matchEntire(appVersion)?.destructured
     ?: error("Unsupported app version for Android: $appVersion")
@@ -140,6 +140,7 @@ dependencies {
     implementation(libs.navigation)
     implementation(libs.coroutines)
     implementation(libs.serialization)
+    implementation(libs.work)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

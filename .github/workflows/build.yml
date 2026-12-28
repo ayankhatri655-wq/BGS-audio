@@ -69,9 +69,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0"
+          TAG="v1.0.1"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "BGS-Audio.apk" --clobber
           else
-            gh release create "$TAG" "BGS-Audio.apk" --title "BGS Audio ${TAG}" --notes "BGS Audio ${TAG} — On-device AI voice studio with background playback and notifications."
+            gh release create "$TAG" "BGS-Audio.apk" --latest --title "BGS Audio ${TAG}" --notes "BGS Audio ${TAG} — Added automatic GitHub in-app update system."
           fi

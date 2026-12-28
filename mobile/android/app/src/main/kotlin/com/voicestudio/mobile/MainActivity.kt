@@ -53,6 +53,8 @@ import com.voicestudio.mobile.features.settings.SettingsScreen
 import com.voicestudio.mobile.network.ContentReportClient
 import com.voicestudio.mobile.data.AutomaticDiagnostics
 import com.voicestudio.mobile.data.AutomaticDiagnosticState
+import com.bgs.updater.AppUpdateManager
+import com.bgs.updater.UpdateConfig
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,6 +90,15 @@ class MainActivity:ComponentActivity() {
         // Publishing shortcuts writes to disk (@WorkerThread), so keep it off the main thread.
         val manager=getSystemService(ShortcutManager::class.java)
         lifecycleScope.launch(Dispatchers.IO) {manager.dynamicShortcuts=shortcuts}
+        AppUpdateManager.checkOnFreshLaunch(
+            context = this,
+            lifecycleOwner = this,
+            config = UpdateConfig(
+                owner = "ayankhatri655-wq",
+                repo = "BGS-audio",
+                appName = "BGS Audio"
+            )
+        )
         setContent {StudioApp(incomingIntent=incoming,onIncomingConsumed={incoming=null})}
     }
 }
