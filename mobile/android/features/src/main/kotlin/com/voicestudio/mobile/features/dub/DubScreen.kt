@@ -149,7 +149,7 @@ import java.io.File
             }
             if(!info.state.isFinished) {
                 val progress=info.progress.getInt("percent",0)
-                if(progress>0) LinearProgressIndicator(progress={progress/100f}) else LinearProgressIndicator()
+                if(progress>0) StudioProgressBar(progress=progress/100f,modifier=Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
                 Secondary("mobile.dub.abort") {
                     val job=info.progress.getString("job")
                     vm.run {

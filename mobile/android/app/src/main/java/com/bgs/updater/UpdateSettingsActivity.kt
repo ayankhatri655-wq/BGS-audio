@@ -3,8 +3,11 @@ package com.bgs.updater
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -133,10 +136,42 @@ class UpdateSettingsActivity : ComponentActivity() {
             setTextColor(Color.parseColor("#CBD5E1"))
             setPadding(0, 0, 0, px(12))
         }
+        val progressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(0, 0, 0, px(12))
+        }
+        val trackBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#182032"))
+            cornerRadius = px(999).toFloat()
+        }
+        val fillDrawable = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#818CF8"))
+        ).apply {
+            cornerRadius = px(999).toFloat()
+        }
+        val styledProgress = LayerDrawable(
+            arrayOf(trackBg, ClipDrawable(fillDrawable, Gravity.START, ClipDrawable.HORIZONTAL))
+        ).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+        }
         val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            visibility = View.GONE
+            progressDrawable = styledProgress
+            layoutParams = LinearLayout.LayoutParams(0, px(10), 1f)
         }
+        val progressPercentTv = TextView(this).apply {
+            text = "0%"
+            textSize = 12.5f
+            paint.isFakeBoldText = true
+            setTextColor(Color.parseColor("#38BDF8"))
+            setPadding(px(10), 0, 0, 0)
+        }
+        progressRow.addView(progressBar)
+        progressRow.addView(progressPercentTv)
         val checkBtn = Button(this).apply {
             text = "Check for Updates"
             setTextColor(Color.WHITE)
@@ -159,7 +194,7 @@ class UpdateSettingsActivity : ComponentActivity() {
             ).apply { topMargin = px(10) }
         }
         actionCard.addView(statusTv)
-        actionCard.addView(progressBar)
+        actionCard.addView(progressRow)
         actionCard.addView(checkBtn)
         actionCard.addView(downloadInstallBtn)
 
@@ -241,14 +276,15 @@ class UpdateSettingsActivity : ComponentActivity() {
             }
 
             val rel = latestRelease ?: return@setOnClickListener
-            progressBar.visibility = View.VISIBLE
+            progressRow.visibility = View.VISIBLE
             downloadInstallBtn.isEnabled = false
             downloadInstallBtn.text = "Downloading..."
             lifecycleScope.launch {
                 val state = downloader.download(appName, rel) { p ->
                     if (p is DownloadProgressState.Downloading) {
                         progressBar.progress = p.percent
-                        statusTv.text = "${p.percent}% • ${VersionUtils.formatBytes(p.bytesDownloaded)} / ${VersionUtils.formatBytes(p.totalBytes)} • ${VersionUtils.formatSpeed(p.speedBps)}"
+                        progressPercentTv.text = "${p.percent}%"
+                        statusTv.text = "${VersionUtils.formatBytes(p.bytesDownloaded)} / ${VersionUtils.formatBytes(p.totalBytes)} • ${VersionUtils.formatSpeed(p.speedBps)}"
                     }
                 }
                 when (state) {
@@ -258,6 +294,7 @@ class UpdateSettingsActivity : ComponentActivity() {
                             is ApkVerifier.VerificationResult.Valid -> {
                                 readyApkFile = file
                                 progressBar.progress = 100
+                                progressPercentTv.text = "100%"
                                 statusTv.text = "Verified v${v.versionName}. Ready to install."
                                 downloadInstallBtn.isEnabled = true
                                 downloadInstallBtn.text = "Install Update"
@@ -265,7 +302,7 @@ class UpdateSettingsActivity : ComponentActivity() {
                                 refreshHistory()
                             }
                             is ApkVerifier.VerificationResult.Invalid -> {
-                                progressBar.visibility = View.GONE
+                                progressRow.visibility = View.GONE
                                 statusTv.text = v.error.userMessage
                                 downloadInstallBtn.isEnabled = true
                                 downloadInstallBtn.text = "Retry Download"

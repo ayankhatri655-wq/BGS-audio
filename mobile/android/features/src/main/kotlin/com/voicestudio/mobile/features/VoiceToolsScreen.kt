@@ -105,7 +105,7 @@ private data class VoiceToolResult(val titleKey: String,val file: File,val subje
         if(!running) TaskModelPicker(vm,"production-clone",setOf("clone"),clone,key="production-clone")
         if(needed.any {!phone.canRun(it)}) MissingModelsCard(vm,"tools.title",needed)
         if(running) {
-            LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth())
+            StudioProgressBar(progress=progress,modifier=Modifier.fillMaxWidth())
             Secondary("common.cancel") {work?.cancel()}
         } else Action(if(mode=="convert") "convert.convert" else "compare.compare_btn",ready) {
             val failure=vm.failureHandler()

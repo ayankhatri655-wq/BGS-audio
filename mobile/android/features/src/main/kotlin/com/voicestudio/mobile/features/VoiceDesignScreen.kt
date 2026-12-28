@@ -81,7 +81,7 @@ private data class DesignedTake(val audio: LocalAudio,val text: String,val instr
         Field("clone.script",script,{if(!running) script=it},multiline=true)
         if(item!=null&&!phone.canRun(item)) MissingModelsCard(vm,"nav.design",listOf(item))
         if(running) {
-            LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth())
+            StudioProgressBar(progress=progress,modifier=Modifier.fillMaxWidth())
             Secondary("common.cancel") {work?.cancel()}
         } else Action("mobile.speak.generate",script.isNotBlank()&&script.length<=2000&&categories.isNotEmpty()&&item?.let {phone.canRun(it)}==true) {
             val failure=vm.failureHandler()

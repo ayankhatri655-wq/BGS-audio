@@ -161,7 +161,7 @@ private fun workflowStepKey(kind: String)=if(kind=="normalize") "mobile.producti
         }
         if(needed.any {!phone.canRun(it)}) MissingModelsCard(vm,"workflows.title",needed)
         if(running) {
-            LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth())
+            StudioProgressBar(progress=progress,modifier=Modifier.fillMaxWidth())
             Text(tr("mobile.jobs.checkpointed"))
             PhoneJobStatus(running)
             Secondary("common.cancel") {activeWorker?.let {workManager.cancelWorkById(it.id)}}

@@ -89,7 +89,7 @@ class AudioEditorSession(application: Application): AndroidViewModel(application
             }}
             Text(tr("mobile.processing.preview_hint"),style=MaterialTheme.typography.bodySmall,color=role("textMuted"))
         }
-        if(running) {LinearProgressIndicator(progress={editor.progress},modifier=Modifier.fillMaxWidth());Secondary("common.cancel") {editor.work?.cancel()}}
+        if(running) {StudioProgressBar(progress=editor.progress,modifier=Modifier.fillMaxWidth());Secondary("common.cancel") {editor.work?.cancel()}}
         Action("mobile.processing.process",document!=null&&!running) {editor.perform(vm::failureHandler) {
             val fresh=PhoneAudioProcessing.process(requireNotNull(document),options,editor.workspace) {editor.progress=it}
             preview=null

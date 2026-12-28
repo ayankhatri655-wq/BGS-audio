@@ -171,7 +171,7 @@ internal fun chooseSpeakModel(models: List<PhoneModel>,installed: Set<String>,ch
                     openGallery?.let {Secondary("nav.gallery",phone.progress==null,it)}
                 }
                 phone.progress?.let {p ->
-                    LinearProgressIndicator(progress={p},modifier=Modifier.fillMaxWidth())
+                    StudioProgressBar(progress=p,modifier=Modifier.fillMaxWidth())
                     Secondary("common.cancel") {vm.phone.cancelInference()}
                 }
                 phone.audio?.let {file ->

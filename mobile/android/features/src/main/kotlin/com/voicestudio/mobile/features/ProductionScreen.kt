@@ -147,7 +147,7 @@ import java.io.File
         if(needed.any {!phone.canRun(it)}) MissingModelsCard(vm,titleKey,needed)
         PhoneJobStatus(running)
         if(running) {
-            LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth())
+            StudioProgressBar(progress=progress,modifier=Modifier.fillMaxWidth())
             Secondary("audiobook.stop") {active?.let {manager.cancelWorkById(it.id)}}
         } else Action("stories.generateAll",valid&&project.title.isNotBlank()) {
             val snapshot=project

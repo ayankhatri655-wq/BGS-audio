@@ -11,8 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -259,6 +261,72 @@ fun languageName(code: String, locale: String): String = Locale.forLanguageTag(c
 @Composable fun InlineLoading() {
     Text(tr("common.loading"),color=role("textMuted"))
     LinearProgressIndicator(Modifier.fillMaxWidth())
+}
+
+/** BGS Audio themed rounded gradient progress bar with a tabular percentage readout. */
+@Composable fun StudioProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    showPercent: Boolean = true
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val animated by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 180),
+        label = "studio_progress"
+    )
+    val percent = (clamped * 100f).toInt().coerceIn(0, 100)
+    val accent = role("accent")
+    val secondaryAccent = Color(0xFF818CF8)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (label != null || showPercent) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (label != null) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = role("textMuted"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (showPercent) {
+                    Text(
+                        text = "$percent%",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = accent
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(role("input"))
+                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f) }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animated)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Brush.horizontalGradient(listOf(accent, secondaryAccent)))
+            )
+        }
+    }
 }
 
 @Composable fun StepHeading(key: String, icon: ImageVector) {

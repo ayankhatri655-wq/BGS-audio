@@ -80,7 +80,7 @@ class TranscriptImportSession(application: Application): AndroidViewModel(applic
         TaskModelPicker(vm,"file-transcribe",setOf("asr"),asr,key="mobile.simple.asr")
         if(!ready&&asr!=null) MissingModelsCard(vm,"transcriptions.title",listOf(asr))
         Action("mobile.dub.pick_media",ready&&importerSession.work==null) {importFailure=vm.failureHandler();importer.launch(arrayOf("audio/*","video/*"))}
-        if(importerSession.work!=null) {LinearProgressIndicator(progress={importerSession.progress},modifier=Modifier.fillMaxWidth());Secondary("common.cancel") {importerSession.work?.cancel()}}
+        if(importerSession.work!=null) {StudioProgressBar(progress=importerSession.progress,modifier=Modifier.fillMaxWidth());Secondary("common.cancel") {importerSession.work?.cancel()}}
         Secondary("transcriptions.capture",onClick=onDictate)
         Field("transcriptions.search_placeholder",query,{query=it})
         if(records.isNotEmpty()) Secondary("transcriptions.export_title") {export(records,"txt")}
@@ -94,7 +94,7 @@ class TranscriptImportSession(application: Application): AndroidViewModel(applic
                 Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.createdAt.toLong())),style=MaterialTheme.typography.bodySmall)
                 Text(record.text,maxLines=5)
                 if(!record.complete) {
-                    LinearProgressIndicator(progress={if(active!=null) active.progress.getInt("percent",0)/100f else record.progress.toFloat()},modifier=Modifier.fillMaxWidth())
+                    StudioProgressBar(progress=if(active!=null) active.progress.getInt("percent",0)/100f else record.progress.toFloat(),modifier=Modifier.fillMaxWidth())
                     if(active!=null) {PhoneJobStatus(true);Secondary("common.cancel") {manager.cancelWorkById(active.id)}}
                     else Secondary("common.resume") {PhoneTranscriptionWorker.enqueue(context,record)}
                     if(failed!=null&&active==null) ErrorMessage(failed)

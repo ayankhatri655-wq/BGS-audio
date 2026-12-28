@@ -121,7 +121,7 @@ import java.io.File
         Action("mobile.simple.dub",ready&&consent&&(if(batchMode) batchPaths.isNotEmpty() else path!=null)&&targets.isNotEmpty()&&!copying&&!state.busy) {
             val sources=if(batchMode) batchPaths.mapIndexed {index,path->File(path) to (batchNames.getOrNull(index) ?: File(path).name)} else path?.let {listOf(File(it) to (sourceName ?: File(it).name))}.orEmpty()
             val chosenVoice=phone.voices.firstOrNull {it.id==voice}
-            val chosenTargets=languages.filter {it.first in targets}.map {DubTarget(it.first,it.second)}
+            val chosenTargets=languages.filter {it.first in targets}.map {dubTarget(it.first,it.second)}
             val selectedModels=models.toList()
             val exportAudio=audioOnly
             vm.run {
@@ -152,7 +152,7 @@ import java.io.File
                         else ErrorMessage(stage,record.checkpoint.errorParams,Modifier.weight(1f))
                         Text(tr("mobile.simple.percent",mapOf("percent" to percent)))
                     }
-                    LinearProgressIndicator(progress={percent/100f},modifier=Modifier.fillMaxWidth())
+                    StudioProgressBar(progress = percent / 100f, modifier = Modifier.fillMaxWidth(), showPercent = false)
                     PhoneJobStatus(running=active!=null)
                     if(active!=null) Secondary("common.cancel") {work.cancelUniqueWork("phone-dub:${record.request.id}")}
                     else Row {

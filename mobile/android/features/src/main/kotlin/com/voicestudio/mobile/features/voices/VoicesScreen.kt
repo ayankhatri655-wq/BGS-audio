@@ -101,7 +101,7 @@ import java.io.File
                 }
             }
             phone.progress?.let {p ->
-                LinearProgressIndicator(progress={p},modifier=Modifier.fillMaxWidth().semantics {contentDescription=progressLabel})
+                StudioProgressBar(progress=p,modifier=Modifier.fillMaxWidth().semantics {contentDescription=progressLabel})
             }
             if(state.busy) LinearProgressIndicator(modifier=Modifier.fillMaxWidth().semantics {contentDescription=progressLabel})
             Secondary("common.cancel",!recording) {vm.phone.cancelInference();vm.cancelClone();cloning=false;sample?.let {File(it).delete()};sample=null;onCancel()}
@@ -148,7 +148,7 @@ import java.io.File
             Box(Modifier.weight(1f)) {Field("mobile.voices.search",query,{query=it})}
             IconAction("common.refresh",Icons.Default.Refresh,!state.busy,onClick=vm::refresh)
         }
-        phone.progress?.let {p -> LinearProgressIndicator(progress={p},modifier=Modifier.fillMaxWidth());Secondary("common.cancel") {vm.phone.cancelInference()}}
+        phone.progress?.let {p -> StudioProgressBar(progress=p,modifier=Modifier.fillMaxWidth());Secondary("common.cancel") {vm.phone.cancelInference()}}
         val matches=profiles.filter {it.name.contains(query,true)}
         if(query.isNotBlank() && matches.isEmpty()) SearchEmpty(query)
         else if(state.catalogLoading) InlineLoading()
